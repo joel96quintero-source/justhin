@@ -464,7 +464,7 @@
         </svg>
       </button>
       <div class="music-info">
-        <p class="music-tag">♫ Dale play</p>
+        <p class="music-tag" id="music-status">♫ Tocando para ti</p>
         <p class="music-title">Mi persona favorita</p>
         <div class="progress-wrap">
           <span id="current-time">0:00</span>
@@ -474,7 +474,7 @@
           <span id="duration">0:00</span>
         </div>
       </div>
-      <audio id="audio" preload="metadata">
+      <audio id="audio" preload="auto" autoplay loop playsinline>
         <source src="musica.mp3" type="audio/mpeg" />
       </audio>
     </section>
@@ -506,7 +506,7 @@
         tu alegría y por llenar mi vida de tantos recuerdos inolvidables que siempre voy a guardar en el corazón.
       </p>
       <p>
-        Hice esta página para ti, para que en cualquier momento puedas entrar, darle play a esta canción
+        Hice esta página para ti, para que en cualquier momento puedas entrar, escuchar esta canción
         y ver cómo nuestro tiempo juntos sigue corriendo segundo a segundo. Porque entre todas las personas
         del mundo, tú siempre serás mi persona favorita.
       </p>
@@ -557,7 +557,7 @@
     updateCounter();
     setInterval(updateCounter, 1000);
 
-    // 2. Reproductor de música personalizado
+    // 2. Reproductor de música con reproducción automática + primer toque
     const audio = document.getElementById('audio');
     const playBtn = document.getElementById('play-btn');
     const playIcon = document.getElementById('play-icon');
@@ -566,6 +566,13 @@
     const progressFill = document.getElementById('progress-fill');
     const currentTimeEl = document.getElementById('current-time');
     const durationEl = document.getElementById('duration');
+    const musicStatus = document.getElementById('music-status');
+
+    function setPlayingUI(isPlaying) {
+      playIcon.style.display = isPlaying ? 'none' : 'block';
+      pauseIcon.style.display = isPlaying ? 'block' : 'none';
+      musicStatus.textContent = isPlaying ? '♫ Reproduciendo' : '♫ Toca la pantalla o dale play';
+    }
 
     function formatTime(secs) {
       if (isNaN(secs)) return '0:00';
@@ -574,15 +581,38 @@
       return `${m}:${String(s).padStart(2, '0')}`;
     }
 
-    playBtn.addEventListener('click', () => {
+    function tryAutoPlay() {
+      const promise = audio.play();
+      if (promise !== undefined) {
+        promise.then(() => {
+          setPlayingUI(true);
+        }).catch(() => {
+          // El navegador bloqueó el autoplay; se activará en el primer toque
+          setPlayingUI(false);
+          const unlock = () => {
+            audio.play().then(() => {
+              setPlayingUI(true);
+            }).catch(() => {});
+            document.removeEventListener('click', unlock);
+            document.removeEventListener('touchstart', unlock);
+            document.removeEventListener('scroll', unlock);
+          };
+          document.addEventListener('click', unlock, { once: true });
+          document.addEventListener('touchstart', unlock, { once: true });
+          document.addEventListener('scroll', unlock, { once: true });
+        });
+      }
+    }
+
+    window.addEventListener('load', tryAutoPlay);
+
+    playBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
       if (audio.paused) {
-        audio.play();
-        playIcon.style.display = 'none';
-        pauseIcon.style.display = 'block';
+        audio.play().then(() => setPlayingUI(true)).catch(() => {});
       } else {
         audio.pause();
-        playIcon.style.display = 'block';
-        pauseIcon.style.display = 'none';
+        setPlayingUI(false);
       }
     });
 
@@ -597,14 +627,8 @@
       currentTimeEl.textContent = formatTime(audio.currentTime);
     });
 
-    audio.addEventListener('ended', () => {
-      playIcon.style.display = 'block';
-      pauseIcon.style.display = 'none';
-      progressFill.style.width = '0%';
-      currentTimeEl.textContent = '0:00';
-    });
-
     progressBar.addEventListener('click', (e) => {
+      e.stopPropagation();
       if (!audio.duration) return;
       const rect = progressBar.getBoundingClientRect();
       const clickX = e.clientX - rect.left;
